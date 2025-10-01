@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Weather App — Blue Theme</title>
+  <style>
+    body {
+      font-family: system-ui, Arial, sans-serif;
+      background: #e6f0fa;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      background: linear-gradient(135deg, #2563eb, #1e3a8a);
+      color: white;
+      padding: 14px 16px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 500px;
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: bold;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      width: 100%;
+      max-width: 500px;
+      gap: 8px;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #90caf9;
+      font-size: 1rem;
+      background: #fff;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    button:hover { background: #1e40af; }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border: 1px solid #bbdefb;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.4s ease-in-out;
+    }
+    .card.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .current {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #1e3a8a;
+      margin-bottom: 6px;
+    }
+    .forecast {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
+    .day {
+      text-align: center;
+      font-size: 0.9rem;
+      background: #f0f9ff;
+      padding: 10px;
+      border-radius: 10px;
+      flex: 1;
+      margin: 0 4px;
+      border: 1px solid #cfe8fc;
+      transition: transform 0.2s;
+    }
+    .day:hover {
+      transform: scale(1.05);
+    }
+    .day div:first-child {
+      font-weight: bold;
+      color: #2563eb;
+      margin-bottom: 4px;
+    }
+    .loading {
+      margin-top: 20px;
+    }
+    .spinner {
+      border: 4px solid #cce0ff;
+      border-top: 4px solid #2563eb;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: auto;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .error {
+      color: crimson;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>🌤️ Weather App</header>
+
+  <div class="controls">
+    <input id="cityInput" type="text" placeholder="Enter city (e.g. Nairobi)">
+    <button onclick="getWeather()">Search</button>
+  </div>
+
+  <div id="output"></div>
+
+  <script>
+    function getWeatherIcon(desc) {
+      desc = desc.toLowerCase();
+      if (desc.includes("sun") || desc.includes("clear")) return "☀️";
+      if (desc.includes("cloud")) return "☁️";
+      if (desc.includes("rain")) return "🌧️";
+      if (desc.includes("storm") || desc.includes("thunder")) return "⛈️";
+      if (desc.includes("snow")) return "❄️";
+      if (desc.includes("fog") || desc.includes("mist")) return "🌫️";
+      return "🌍";
+    }
+
+    async function fetchWeather(query, isCoords = false) {
+      const output = document.getElementById("output");
+      output.innerHTML = `<div class='loading'><div class='spinner'></div></div>`;
+      try {
+        const url = isCoords 
+          ? `https://wttr.in/${query.lat},${query.lon}?format=j1`
+          : `https://wttr.in/${query}?format=j1`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Failed to fetch");
+        const data = await res.json();
+
+        const current = data.current_condition[0];
+        const forecast = data.weather.slice(0, 3);
+
+        let cityName = isCoords 
+          ? (data.nearest_area?.[0]?.areaName?.[0]?.value || "Your Location")
+          : query;
+
+        localStorage.setItem("lastCity", cityName);
+
+        const currentIcon = getWeatherIcon(current.weatherDesc[0].value);
+
+        let html = `<div class="card show">
+          <div class="current">${cityName}</div>
+          <div style="font-size:1.1rem">${currentIcon} ${current.temp_C}°C | ${current.weatherDesc[0].value}</div>
+          <div>💧 Humidity: ${current.humidity}%</div>
+          <div>🌬️ Wind: ${current.windspeedKmph} km/h</div>
+        </div>`;
+
+        html += `<div class="forecast">`;
+        forecast.forEach(day => {
+          const avgIcon = getWeatherIcon(day.hourly[4].weatherDesc[0].value);
+          html += `<div class="day">
+            <div>${day.date}</div>
+            <div style="font-size:1.2rem">${avgIcon}</div>
+            <div>🌡️ ${day.avgtempC}°C</div>
+            <div>☀️ Max: ${day.maxtempC}°C</div>
+            <div>🌙 Min: ${day.mintempC}°C</div>
+          </div>`;
+        });
+        html += `</div>`;
+
+        output.innerHTML = html;
+
+      } catch (err) {
+        console.error(err);
+        output.innerHTML = "<div class='error'>⚠️ Could not fetch weather. Try again.</div>";
+      }
+    }
+
+    function getWeather() {
+      const city = document.getElementById("cityInput").value.trim();
+      if (!city) return;
+      fetchWeather(city);
+    }
+
+    window.onload = () => {
+      const lastCity = localStorage.getItem("lastCity");
+      if (lastCity) {
+        fetchWeather(lastCity);
+      } else if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => fetchWeather({lat: pos.coords.latitude, lon: pos.coords.longitude}, true),
+          () => document.getElementById("output").innerHTML =
+            "<div class='error'>⚠️ Location blocked. Please search manually.</div>"
+        );
+      }
+    };
+  </script>
+</body>
+</html>
